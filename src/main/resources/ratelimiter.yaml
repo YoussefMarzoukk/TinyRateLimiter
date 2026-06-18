@@ -1,0 +1,30 @@
+# TinyRateLimiter configuration
+
+server:
+  port: 8080
+
+storage:
+  type: auto       # auto | redis | memory
+  redisHost: localhost
+  redisPort: 6379
+
+rules:
+  - name: default
+    algorithm: token_bucket
+    limit: 100
+    window: 1m
+
+  - name: strict
+    algorithm: sliding_window
+    limit: 10
+    window: 1s
+
+  - name: lenient
+    algorithm: fixed_window
+    limit: 1000
+    window: 1m
+
+  - name: burst
+    algorithm: token_bucket
+    limit: 50
+    window: 1s
