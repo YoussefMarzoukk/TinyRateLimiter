@@ -12,7 +12,7 @@ Built it mostly to actually understand rate limiting instead of just dropping a 
 Docker compose is the easy way:
 
 ```bash
-git clone https://github.com/yourusername/TinyRateLimiter.git
+git clone https://github.com/YoussefMarzoukk/TinyRateLimiter.git
 cd TinyRateLimiter
 docker-compose up
 ```
