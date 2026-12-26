@@ -11,7 +11,6 @@ import java.util.concurrent.ConcurrentLinkedDeque;
  */
 public class InMemoryBackend implements RateLimiterBackend {
 
-    // Token bucket state: [tokens, lastRefillTime]
     private final Map<String, BucketState> tokenBuckets = new ConcurrentHashMap<>();
 
     // Sliding window state: queue of timestamps per key
@@ -25,12 +24,13 @@ public class InMemoryBackend implements RateLimiterBackend {
         BucketState state = tokenBuckets.computeIfAbsent(key, k -> new BucketState(burst, now));
 
         synchronized (state) {
-            // refill tokens based on elapsed time
             long elapsed = now - state.lastRefill;
             if (elapsed > 0) {
-                double refillRate = (double) limit / windowMs; // tokens per ms
-                long tokensToAdd = (long) Math.floor(elapsed * refillRate);
-                state.tokens = Math.min(burst, state.tokens + tokensToAdd);
+                // One token costs windowMs units of credit. Carry the rest across requests.
+                double credit = (double) elapsed * limit + state.refillRemainder;
+                long earned = (long) (credit / windowMs);
+                state.tokens += Math.min(burst - state.tokens, earned);
+                state.refillRemainder = state.tokens == burst ? 0 : (long) (credit % windowMs);
                 state.lastRefill = now;
             }
 
@@ -38,7 +38,7 @@ public class InMemoryBackend implements RateLimiterBackend {
 
             if (state.tokens >= 1) {
                 state.tokens--;
-                return Optional.of(new long[]{(long) state.tokens, resetTime});
+                return Optional.of(new long[]{state.tokens, resetTime});
             } else {
                 // return negative to signal denied
                 return Optional.of(new long[]{-1, resetTime});
@@ -94,10 +94,11 @@ public class InMemoryBackend implements RateLimiterBackend {
      * Lock on this object for thread safety.
      */
     private static class BucketState {
-        double tokens;
+        long tokens;
         long lastRefill;
+        long refillRemainder;
 
-        BucketState(double tokens, long lastRefill) {
+        BucketState(long tokens, long lastRefill) {
             this.tokens = tokens;
             this.lastRefill = lastRefill;
         }

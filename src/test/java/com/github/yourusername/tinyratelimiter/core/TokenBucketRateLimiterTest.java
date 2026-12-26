@@ -100,7 +100,10 @@ class TokenBucketRateLimiterTest {
 
     @Test
     void concurrentRequestsShouldNotOverAllow() throws InterruptedException {
-        RateLimitConfig config = RateLimitConfig.perSecond("test", 100);
+        // The first refill takes 36 seconds, longer than this test's 10-second timeout.
+        RateLimitConfig config = new RateLimitConfig(
+                "test", RateLimitConfig.Algorithm.TOKEN_BUCKET, 100, Duration.ofHours(1)
+        );
         int threadCount = 20;
         int requestsPerThread = 10;
         ExecutorService executor = Executors.newFixedThreadPool(threadCount);
@@ -124,11 +127,6 @@ class TokenBucketRateLimiterTest {
         assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
         executor.shutdown();
 
-        // Should be very close to burst capacity (100).
-        // 102 allows for tiny race conditions in the in-memory backend.
-        // Redis Lua would be exactly 100.
-        assertThat(allowedCount.get())
-                .as("Allowed count should approximately match burst capacity")
-                .isLessThanOrEqualTo(102);
+        assertThat(allowedCount.get()).isEqualTo(config.burstCapacity());
     }
 }

@@ -26,35 +26,25 @@ public class RedisBackend implements RateLimiterBackend {
             local limit = tonumber(ARGV[3])
             local burst = tonumber(ARGV[4])
 
-            local state = redis.call('HMGET', key, 'tokens', 'lastRefill')
-            local tokens = tonumber(state[1])
-            local lastRefill = tonumber(state[2])
+            local state = redis.call('HMGET', key, 'tokens', 'lastRefill', 'refillRemainder')
+            local tokens = tonumber(state[1]) or burst
+            local lastRefill = tonumber(state[2]) or now
+            local remainder = tonumber(state[3]) or 0
 
-            if tokens == nil then
-                tokens = burst
+            local elapsed = now - lastRefill
+            if elapsed > 0 then
+                local credit = elapsed * limit + remainder
+                local earned = math.floor(credit / windowMs)
+                tokens = math.min(burst, tokens + earned)
+                remainder = tokens == burst and 0 or credit % windowMs
                 lastRefill = now
-            else
-                local elapsed = now - lastRefill
-                if elapsed > 0 then
-                    local refillRate = limit / windowMs
-                    local toAdd = math.floor(elapsed * refillRate)
-                    tokens = math.min(burst, tokens + toAdd)
-                    lastRefill = now
-                end
             end
 
             local remaining = tokens - 1
-            local resetTime = now + windowMs
-
-            if remaining >= 0 then
-                redis.call('HMSET', key, 'tokens', remaining, 'lastRefill', lastRefill)
-                redis.call('PEXPIRE', key, windowMs * 2)
-                return {remaining, resetTime}
-            else
-                redis.call('HMSET', key, 'tokens', tokens, 'lastRefill', lastRefill)
-                redis.call('PEXPIRE', key, windowMs * 2)
-                return {-1, resetTime}
-            end
+            redis.call('HMSET', key, 'tokens', math.max(0, remaining),
+                       'lastRefill', lastRefill, 'refillRemainder', remainder)
+            redis.call('PEXPIRE', key, windowMs * 2)
+            return {remaining, now + windowMs}
             """;
 
     // Lua script for sliding window
