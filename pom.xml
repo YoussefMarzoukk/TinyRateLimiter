@@ -5,7 +5,7 @@
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.github.yourusername</groupId>
+    <groupId>com.github.youssefmarzoukk</groupId>
     <artifactId>tinyratelimiter</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
@@ -141,7 +141,7 @@
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>com.github.yourusername.tinyratelimiter.api.ApiServer</mainClass>
+                                    <mainClass>com.github.youssefmarzoukk.tinyratelimiter.api.ApiServer</mainClass>
                                 </transformer>
                             </transformers>
                         </configuration>
