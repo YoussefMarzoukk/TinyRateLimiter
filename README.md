@@ -1,11 +1,10 @@
 # TinyRateLimiter
 
-Distributed rate limiter, three algorithms, Redis or in-memory backend, plain REST API in front of it.
+TinyRateLimiter is a Java REST API for rate limiting. Use the in-memory backend for one instance or Redis to share limits across instances.
 
-Built it mostly to actually understand rate limiting instead of just dropping a library in - the Lua scripting for atomicity, the tradeoffs between token bucket / sliding window / fixed window, that kind of stuff.
+With a limit of one request per second, what happens if a client retries every 100 ms? The token bucket keeps the fractional credit from each interval. After the first request empties the bucket, the next nine attempts are denied and the request at 1,000 ms succeeds.
 
-**Algorithms:** Token Bucket, Sliding Window, Fixed Window
-**Backends:** Redis (distributed) or in memory (single instance / tests)
+[Regression tests for both backends](src/test/java/com/github/youssefmarzoukk/tinyratelimiter/storage/TokenBucketRefillTest.java)
 
 ## Running it
 
@@ -30,6 +29,16 @@ java -jar target/tinyratelimiter-1.0.0.jar
 # with redis
 REDIS_URL=redis://localhost:6379 java -jar target/tinyratelimiter-1.0.0.jar
 ```
+
+## Tests
+
+Run `mvn test` for the in-memory tests. To also run the refill checks against a local Redis instance, set `TINYRL_TEST_REDIS_PORT` to its port. The tests use unique keys with a short expiry.
+
+```bash
+TINYRL_TEST_REDIS_PORT=6379 mvn test
+```
+
+On PowerShell, set `$env:TINYRL_TEST_REDIS_PORT = "6379"` before running `mvn test`. [CI](.github/workflows/test.yml) starts its own Redis service.
 
 ## API
 
@@ -98,7 +107,7 @@ src/main/java/.../
   core/      the 3 algorithms
   storage/   redis (lua) + in-memory backends
   config/    yaml + env config
-src/test/    unit + a concurrency test for token bucket
+src/test/    unit, concurrency and token bucket refill tests
 benchmark/   load-test.py, stdlib only
 ```
 
